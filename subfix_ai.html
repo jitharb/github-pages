@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubFix AI - 유튜브 자막 교정 및 대본 웹앱</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 커스텀 스크롤바 (스튜디오 다크 테마) */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .ai-glow {
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- 상단 헤더 바 -->
+  <header class="sticky top-0 z-30 bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      
+      <!-- 브랜드 로고 -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-lg tracking-tight text-white">SubFix AI</span>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">BETA</span>
+            </div>
+            <p class="text-xs text-zinc-400">유튜브 자동 자막 오타 교정 &amp; 대본 스튜디오</p>
+          </div>
+        </div>
+
+        <!-- 모바일용 액션 버튼 요약 -->
+        <div class="flex lg:hidden items-center gap-2">
+          <button id="mobileExportBtn" onclick="exportSRT()" class="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition" title="SRT 내보내기">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- URL 입력 폼 -->
+      <div class="flex-1 max-w-2xl flex items-center gap-2">
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-zinc-400">
+            <svg class="w-4 h-4 text-rose-500" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+          </div>
+          <input 
+            id="youtubeUrlInput" 
+            type="text" 
+            value="https://www.youtube.com/watch?v=py_async_2026" 
+            placeholder="유튜브 영상 링크를 붙여넣으세요..."
+            class="w-full pl-9 pr-3 py-2.5 text-sm bg-zinc-950 border border-zinc-700/80 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+          />
+        </div>
+        <button 
+          onclick="loadVideoFromUrl()" 
+          class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-sm font-medium text-zinc-100 border border-zinc-700 whitespace-nowrap transition"
+        >
+          자막 불러오기
+        </button>
+      </div>
+
+      <!-- 주요 액션 버튼 (AI 일괄 교정 & SRT 내보내기) -->
+      <div class="flex items-center gap-2">
+        <button 
+          id="aiFixBtn"
+          onclick="runAiAutoCorrect()" 
+          class="flex-1 lg:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition cursor-pointer"
+        >
+          <svg id="aiSparkleIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+          <span id="aiFixBtnText">AI 일괄 교정</span>
+        </button>
+
+        <button 
+          onclick="exportSRT()" 
+          class="hidden lg:flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-sm font-medium text-zinc-200 border border-zinc-700 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>SRT 내보내기</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 알림 토스트 배너 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 메인 2단 스플릿 레이아웃 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    
+    <!-- 좌측 컬럼 (7칸): 비디오 플레이어 & 실시간 교정 자막 오버레이 -->
+    <section class="lg:col-span-7 flex flex-col gap-4 lg:sticky lg:top-20">
+      
+      <!-- 플레이어 카드 -->
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
+        
+        <!-- 16:9 시뮬레이션 강의 영상 뷰포트 -->
+        <div id="videoViewport" onclick="togglePlay()" class="relative aspect-video w-full bg-gradient-to-br from-slate-900 via-zinc-900 to-indigo-950 flex flex-col justify-between p-5 sm:p-7 select-none cursor-pointer group overflow-hidden">
+          
+          <!-- 배경 장식 그리드 -->
+          <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#6366f1 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+          <!-- 상단 강의 정보 오버레이 -->
+          <div class="relative z-10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+              <span class="text-xs font-medium text-zinc-200 truncate max-w-[200px] sm:max-w-md">[CS 전공특강] 파이썬 비동기 프로그래밍과 웹 백엔드 아키텍처</span>
+            </div>
+            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-black/50 text-zinc-300 border border-white/10">1080p HD</span>
+          </div>
+
+          <!-- 중앙 모의 강의 슬라이드 비주얼 -->
+          <div class="relative z-10 my-auto flex flex-col items-center text-center px-2">
+            <div id="slideBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium mb-2.5">
+              <span>Lecture Slide #04</span>
+            </div>
+            <h2 id="slideTitle" class="text-lg sm:text-2xl font-bold text-white tracking-tight mb-2 drop-shadow">
+              Python Decorator &amp; Async/Await 핵심 원리
+            </h2>
+            <div class="bg-zinc-950/80 border border-zinc-700/70 rounded-xl px-4 py-2.5 text-left font-mono text-xs sm:text-sm text-emerald-300 shadow-inner max-w-md w-full">
+              <div class="text-zinc-500 text-[11px] mb-1"># main.py — 이벤트 루프 기반 비동기 처리</div>
+              <div><span class="text-violet-400">async def</span> <span class="text-sky-300">fetch_transcript</span>(video_id):</div>
+              <div class="pl-4"><span class="text-violet-400">return await</span> ai_corrector.run(video_id)</div>
+            </div>
+          </div>
+
+          <!-- 중앙 일시정지/재생 버튼 피드백 -->
+          <div id="centerPlayOverlay" class="absolute inset-0 z-20 flex items-center justify-center bg-black/25 opacity-100 transition-opacity duration-200">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-indigo-600/90 text-white flex items-center justify-center shadow-xl shadow-indigo-950/50 group-hover:scale-105 transition-transform">
+              <svg id="centerPlayIcon" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 비디오 내 하단 자막 오버레이 (오버레이 ON일 때 표시) -->
+          <div id="inVideoSubtitleWrap" class="relative z-20 mx-auto max-w-[92%] text-center transition-all duration-200">
+            <span id="inVideoSubtitleText" class="inline-block px-3.5 py-1.5 rounded-lg bg-black/80 backdrop-blur-sm text-white text-sm sm:text-base font-medium leading-snug border border-white/10 shadow-lg">
+              안녕하세요 오늘은 파이썬의 데코레이터와 비동기 처리에 대해 알아보겠습니다
+            </span>
+          </div>
+        </div>
+
+        <!-- 플레이어 타임라인 및 컨트롤 바 -->
+        <div class="bg-zinc-900 px-4 py-3 border-t border-zinc-800 flex flex-col gap-2.5">
+          <!-- 스크러버 바 -->
+          <div class="flex items-center gap-3">
+            <span id="currentTimeDisplay" class="text-xs font-mono text-zinc-300 w-10 text-right">00:00</span>
+            <input 
+              id="timelineScrubber" 
+              type="range" 
+              min="0" 
+              max="60" 
+              step="0.1" 
+              value="0"
+              oninput="handleScrub(this.value)"
+              class="flex-1 h-1.5 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+            />
+            <span id="totalDurationDisplay" class="text-xs font-mono text-zinc-400 w-10">01:00</span>
+          </div>
+
+          <!-- 컨트롤 버튼 행 -->
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <button onclick="togglePlay()" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white transition" title="재생/일시정지 (Space)">
+                <svg id="controlPlayIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              </button>
+              <button onclick="skipSeconds(-5)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition">
+                -5초
+              </button>
+              <button onclick="skipSeconds(5)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800/70 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition">
+                +5초
+              </button>
+            </div>
+
+            <!-- 배속 및 오버레이 토글 -->
+            <div class="flex items-center gap-3">
+              <button id="speedBtn" onclick="cyclePlaybackSpeed()" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-mono font-semibold text-indigo-300 border border-zinc-700 transition">
+                1.0x
+              </button>
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <span class="text-xs text-zinc-300 font-medium">자막 오버레이</span>
+                <input id="overlayToggle" type="checkbox" checked onchange="toggleSubtitleOverlay()" class="sr-only peer" />
+                <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 라이브 자막 비교 모니터 카드 -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">실시간 교정 자막 모니터</h3>
+          </div>
+          <span id="liveStatusBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400 border border-zinc-700">
+            원본 자막 표시 중
+          </span>
+        </div>
+        <p id="liveMonitorCurrent" class="text-base sm:text-lg font-semibold text-white leading-relaxed min-h-[1.75rem]">
+          안녕하세요 오늘은 파 이선의 대코레이터와 비동기 처리에 대해 알아보겠습니다
+        </p>
+        <p id="liveMonitorOriginal" class="text-xs text-zinc-500 mt-1 line-through hidden"></p>
+      </div>
+
+    </section>
+
+    <!-- 우측 컬럼 (5칸): 인터랙티브 스크립트 & 자막 편집기 -->
+    <section class="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-2xl flex flex-col shadow-xl overflow-hidden lg:h-[calc(100vh-6.25rem)]">
+      
+      <!-- 대본 헤더 및 검색/필터 -->
+      <div class="p-4 border-b border-zinc-800 bg-zinc-900/95 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="font-bold text-base text-white">전체 대본 편집기</h2>
+            <span id="totalCountBadge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">12문장</span>
+            <span id="correctedCountBadge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0건 교정됨</span>
+          </div>
+
+          <!-- 자동 스크롤 토글 -->
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="autoScrollToggle" type="checkbox" checked class="rounded bg-zinc-800 border-zinc-600 text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-xs text-zinc-400">자동 스크롤</span>
+          </label>
+        </div>
+
+        <!-- 검색 및 필터 바 -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input 
+              id="searchInput" 
+              type="text" 
+              oninput="renderTranscriptList()" 
+              placeholder="자막 키워드 검색..." 
+              class="w-full pl-9 pr-3 py-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition"
+            />
+          </div>
+          <button 
+            id="filterCorrectedBtn" 
+            onclick="toggleCorrectedFilter()" 
+            class="px-3 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-xs font-medium text-zinc-400 border border-zinc-800 whitespace-nowrap transition"
+          >
+            교정된 항목만
+          </button>
+        </div>
+      </div>
+
+      <!-- 스크롤 가능한 자막 카드 리스트 -->
+      <div id="transcriptListContainer" class="flex-1 overflow-y-auto p-3 space-y-2.5 max-h-[540px] lg:max-h-none">
+        <!-- JS로 자막 카드 렌더링 -->
+      </div>
+
+      <!-- 하단 안내 팁 -->
+      <div class="px-4 py-2.5 bg-zinc-950/80 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500">
+        <span>💡 문장을 클릭하면 직접 오타를 수정할 수 있습니다</span>
+        <span>Enter 저장 · Esc 취소</span>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 초기 데이터: 실제 대학 강의/코딩 유튜브 자동 자막 오타 샘플 (총 60초 분량)
+    // =========================================================================
+    const INITIAL_SUBTITLES = [
+      {
+        id: 1,
+        start: 0,
+        end: 5,
+        original: "안녕하세요 오늘은 파 이선의 대코레이터와 비동기 처리에 대해 알아보겠습니다",
+        corrected: "안녕하세요 오늘은 파이썬의 데코레이터와 비동기 처리에 대해 알아보겠습니다",
+        text: "안녕하세요 오늘은 파 이선의 대코레이터와 비동기 처리에 대해 알아보겠습니다",
+        status: "raw", // 'raw' | 'ai' | 'manual'
+        slideTitle: "Python Decorator & Async/Await 핵심 원리"
+      },
+      {
+        id: 2,
+        start: 5,
+        end: 10,
+        original: "많은 분들이 함수를 감싸는 클로져 개념을 처음 접할 때 어려워하시는데요",
+        corrected: "많은 분들이 함수를 감싸는 클로저 개념을 처음 접할 때 어려워하시는데요",
+        text: "많은 분들이 함수를 감싸는 클로져 개념을 처음 접할 때 어려워하시는데요",
+        status: "raw",
+        slideTitle: "1. 클로저(Closure)와 일급 객체 이해하기"
+      },
+      {
+        id: 3,
+        start: 10,
+        end: 15,
+        original: "골뱅이 기호를 붙여서 기존 함수의 코드를 수정하지 않고 기능을 확장합니다",
+        corrected: "골뱅이(@) 기호를 붙여서 기존 함수의 코드를 수정하지 않고 기능을 확장합니다",
+        text: "골뱅이 기호를 붙여서 기존 함수의 코드를 수정하지 않고 기능을 확장합니다",
+        status: "raw",
+        slideTitle: "1. 클로저(Closure)와 일급 객체 이해하기"
+      },
+      {
+        id: 4,
+        start: 15,
+        end: 20,
+        original: "다음으로 웹 백엔드에서 가장 중요한 비동기 처리와 어 씽크 어 웨이트 문법입니다",
+        corrected: "다음으로 웹 백엔드에서 가장 중요한 비동기 처리와 async/await 문법입니다",
+        text: "다음으로 웹 백엔드에서 가장 중요한 비동기 처리와 어 씽크 어 웨이트 문법입니다",
+        status: "raw",
+        slideTitle: "2. 이벤트 루프와 async/await 비동기 처리"
+      },
+      {
+        id: 5,
+        start: 20,
+        end: 25,
+        original: "아이오 바운드 작업이 발생할 때 스레드가 블로킹되지 않도록 이벤트 루프가 관리하죠",
+        corrected: "I/O 바운드 작업이 발생할 때 스레드가 블로킹되지 않도록 이벤트 루프가 관리하죠",
+        text: "아이오 바운드 작업이 발생할 때 스레드가 블로킹되지 않도록 이벤트 루프가 관리하죠",
+        status: "raw",
+        slideTitle: "2. 이벤트 루프와 async/await 비동기 처리"
+      },
+      {
+        id: 6,
+        start: 25,
+        end: 30,
+        original: "데이터 베이스 인 댁싱을 잘못 설계하면 쿼리 속도가 급격히 느려질 수 있습니다",
+        corrected: "데이터베이스 인덱싱을 잘못 설계하면 쿼리 속도가 급격히 느려질 수 있습니다",
+        text: "데이터 베이스 인 댁싱을 잘못 설계하면 쿼리 속도가 급격히 느려질 수 있습니다",
+        status: "raw",
+        slideTitle: "3. 데이터베이스 인덱싱과 쿼리 최적화"
+      },
+      {
+        id: 7,
+        start: 30,
+        end: 35,
+        original: "특히 비트리 구조의 인덱스는 범위 검색에서 매우 뛰어난 성능을 보여줍니다",
+        corrected: "특히 B-Tree 구조의 인덱스는 범위 검색에서 매우 뛰어난 성능을 보여줍니다",
+        text: "특히 비트리 구조의 인덱스는 범위 검색에서 매우 뛰어난 성능을 보여줍니다",
+        status: "raw",
+        slideTitle: "3. 데이터베이스 인덱싱과 쿼리 최적화"
+      },
+      {
+        id: 8,
+        start: 35,
+        end: 40,
+        original: "프론트엔드에서는 리 액트 상태 관 리와 가상 돔 렌더링 원리를 함께 이해해야 합니다",
+        corrected: "프론트엔드에서는 리액트 상태 관리와 가상 DOM 렌더링 원리를 함께 이해해야 합니다",
+        text: "프론트엔드에서는 리 액트 상태 관 리와 가상 돔 렌더링 원리를 함께 이해해야 합니다",
+        status: "raw",
+        slideTitle: "4. 프론트엔드 상태 관리와 API 통신"
+      },
+      {
+        id: 9,
+        start: 40,
+        end: 45,
+        original: "유즈 이펙트 훅을 사용할 때는 의존성 배열을 정확히 명시해야 무한 루프를 막습니다",
+        corrected: "useEffect 훅을 사용할 때는 의존성 배열을 정확히 명시해야 무한 루프를 막습니다",
+        text: "유즈 이펙트 훅을 사용할 때는 의존성 배열을 정확히 명시해야 무한 루프를 막습니다",
+        status: "raw",
+        slideTitle: "4. 프론트엔드 상태 관리와 API 통신"
+      },
+      {
+        id: 10,
+        start: 45,
+        end: 50,
+        original: "서버와 통신할 때는 제이슨 포맷으로 데이터를 직렬화하여 레스트 에이피아이로 주고받습니다",
+        corrected: "서버와 통신할 때는 JSON 포맷으로 데이터를 직렬화하여 REST API로 주고받습니다",
+        text: "서버와 통신할 때는 제이슨 포맷으로 데이터를 직렬화하여 레스트 에이피아이로 주고받습니다",
+        status: "raw",
+        slideTitle: "5. REST API 설계와 JSON 직렬화"
+      },
+      {
+        id: 11,
+        start: 50,
+        end: 55,
+        original: "마지막으로 도커 컨테이너를 활용해 로컬 개발 환경과 배포 서버를 동일하게 맞춥니다",
+        corrected: "마지막으로 Docker 컨테이너를 활용해 로컬 개발 환경과 배포 서버를 동일하게 맞춥니다",
+        text: "마지막으로 도커 컨테이너를 활용해 로컬 개발 환경과 배포 서버를 동일하게 맞춥니다",
+        status: "raw",
+        slideTitle: "6. Docker 컨테이너 기반 클라우드 배포"
+      },
+      {
+        id: 12,
+        start: 55,
+        end: 60,
+        original: "오늘 배운 내용을 바탕으로 직접 사이드 프로젝트를 배포해 보시기 바랍니다 감사합니다",
+        corrected: "오늘 배운 내용을 바탕으로 직접 사이드 프로젝트를 배포해 보시기 바랍니다. 감사합니다!",
+        text: "오늘 배운 내용을 바탕으로 직접 사이드 프로젝트를 배포해 보시기 바랍니다 감사합니다",
+        status: "raw",
+        slideTitle: "6. Docker 컨테이너 기반 클라우드 배포"
+      }
+    ];
+
+    // =========================================================================
+    // 2. 애플리케이션 상태
+    // =========================================================================
+    let subtitles = JSON.parse(JSON.stringify(INITIAL_SUBTITLES));
+    let currentTime = 0;
+    const totalDuration = 60;
+    let isPlaying = false;
+    let playbackSpeed = 1.0;
+    const speedOptions = [1.0, 1.25, 1.5, 2.0];
+    let editingId = null;
+    let onlyShowCorrected = false;
+    let activeSubtitleId = 1;
+    let timerInterval = null;
+
+    // =========================================================================
+    // 3. 초기화 및 타이머 루프
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTranscriptList();
+      syncPlayerUI();
+
+      // 키보드 단축키 (입력창 포커스 아닐 때 Space로 재생/일시정지)
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+    });
+
+    function startPlaybackLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!isPlaying) return;
+        currentTime += 0.1 * playbackSpeed;
+        if (currentTime >= totalDuration) {
+          currentTime = 0;
+          isPlaying = false;
+          updatePlayIcons();
+        }
+        syncPlayerUI();
+      }, 100);
+    }
+
+    // =========================================================================
+    // 4. 플레이어 제어 함수
+    // =========================================================================
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      updatePlayIcons();
+      if (isPlaying) {
+        startPlaybackLoop();
+      } else if (timerInterval) {
+        clearInterval(timerInterval);
+      }
+    }
+
+    function updatePlayIcons() {
+      const centerOverlay = document.getElementById('centerPlayOverlay');
+      const centerIcon = document.getElementById('centerPlayIcon');
+      const controlIcon = document.getElementById('controlPlayIcon');
+
+      if (isPlaying) {
+        centerOverlay.classList.remove('opacity-100');
+        centerOverlay.classList.add('opacity-0', 'group-hover:opacity-100');
+        centerIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        controlIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      } else {
+        centerOverlay.classList.remove('opacity-0');
+        centerOverlay.classList.add('opacity-100');
+        centerIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        controlIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      }
+    }
+
+    function handleScrub(val) {
+      currentTime = parseFloat(val);
+      syncPlayerUI();
+    }
+
+    function seekTo(seconds) {
+      currentTime = Math.max(0, Math.min(totalDuration - 0.1, seconds));
+      syncPlayerUI();
+      if (!isPlaying) {
+        togglePlay();
+      }
+    }
+
+    function skipSeconds(delta) {
+      currentTime = Math.max(0, Math.min(totalDuration - 0.1, currentTime + delta));
+      syncPlayerUI();
+    }
+
+    function cyclePlaybackSpeed() {
+      const nextIdx = (speedOptions.indexOf(playbackSpeed) + 1) % speedOptions.length;
+      playbackSpeed = speedOptions[nextIdx];
+      document.getElementById('speedBtn').textContent = playbackSpeed.toFixed(playbackSpeed % 1 === 0 ? 1 : 2) + 'x';
+    }
+
+    function toggleSubtitleOverlay() {
+      const isChecked = document.getElementById('overlayToggle').checked;
+      const wrap = document.getElementById('inVideoSubtitleWrap');
+      wrap.style.opacity = isChecked ? '1' : '0';
+      wrap.style.transform = isChecked ? 'translateY(0)' : 'translateY(6px)';
+    }
+
+    // =========================================================================
+    // 5. 실시간 UI 동기화 (자막 오버레이 & 활성 카드 하이라이트)
+    // =========================================================================
+    function syncPlayerUI() {
+      // 타임라인 & 시간 표기 업데이트
+      document.getElementById('timelineScrubber').value = currentTime;
+      document.getElementById('currentTimeDisplay').textContent = formatTime(currentTime);
+
+      // 현재 재생 시간에 해당하는 자막 찾기
+      const currentSub = subtitles.find(s => currentTime >= s.start && currentTime < s.end) || subtitles[subtitles.length - 1];
+
+      if (currentSub) {
+        // 비디오 내 오버레이 텍스트 & 슬라이드 제목 동기화
+        document.getElementById('inVideoSubtitleText').textContent = currentSub.text;
+        document.getElementById('slideTitle').textContent = currentSub.slideTitle;
+
+        // 라이브 자막 비교 모니터 업데이트
+        const liveCurrentEl = document.getElementById('liveMonitorCurrent');
+        const liveOriginalEl = document.getElementById('liveMonitorOriginal');
+        const liveBadgeEl = document.getElementById('liveStatusBadge');
+
+        liveCurrentEl.textContent = currentSub.text;
+
+        if (currentSub.status !== 'raw' && currentSub.text !== currentSub.original) {
+          liveOriginalEl.textContent = `원본 오타: ${currentSub.original}`;
+          liveOriginalEl.classList.remove('hidden');
+          liveBadgeEl.textContent = currentSub.status === 'ai' ? '✨ AI 교정 적용됨' : '✏️ 직접 수정됨';
+          liveBadgeEl.className = 'text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        } else {
+          liveOriginalEl.classList.add('hidden');
+          liveBadgeEl.textContent = '원본 자막 표시 중';
+          liveBadgeEl.className = 'text-[11px] px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400 border border-zinc-700';
+        }
+
+        // 활성 자막 카드 변경 시 스크롤 및 스타일 업데이트
+        if (activeSubtitleId !== currentSub.id) {
+          activeSubtitleId = currentSub.id;
+          highlightActiveCard(currentSub.id);
+        }
+      }
+    }
+
+    function highlightActiveCard(id) {
+      document.querySelectorAll('[data-sub-id]').forEach(card => {
+        const cardId = Number(card.getAttribute('data-sub-id'));
+        if (cardId === id) {
+          card.classList.add('border-indigo-500', 'bg-indigo-950/25', 'ring-1', 'ring-indigo-500/40');
+          card.classList.remove('border-zinc-800', 'bg-zinc-950/60');
+
+          // 자동 스크롤
+          if (document.getElementById('autoScrollToggle').checked && editingId === null) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        } else {
+          card.classList.remove('border-indigo-500', 'bg-indigo-950/25', 'ring-1', 'ring-indigo-500/40');
+          card.classList.add('border-zinc-800', 'bg-zinc-950/60');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. 자막 리스트 렌더링 및 인라인 편집
+    // =========================================================================
+    function renderTranscriptList() {
+      const container = document.getElementById('transcriptListContainer');
+      const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      // 교정 통계 업데이트
+      const correctedCount = subtitles.filter(s => s.status !== 'raw').length;
+      document.getElementById('totalCountBadge').textContent = `${subtitles.length}문장`;
+      document.getElementById('correctedCountBadge').textContent = `${correctedCount}건 교정됨`;
+
+      // 필터링
+      const filtered = subtitles.filter(s => {
+        const matchesKeyword = !keyword || s.text.toLowerCase().includes(keyword) || s.original.toLowerCase().includes(keyword);
+        const matchesStatus = !onlyShowCorrected || s.status !== 'raw';
+        return matchesKeyword && matchesStatus;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-zinc-500 text-sm">
+            조건에 일치하는 자막 문장이 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(sub => {
+        const isActive = sub.id === activeSubtitleId;
+        const isEditing = sub.id === editingId;
+        const isCorrected = sub.status !== 'raw' && sub.text !== sub.original;
+
+        const cardBaseClass = isActive
+          ? 'border-indigo-500 bg-indigo-950/25 ring-1 ring-indigo-500/40'
+          : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700';
+
+        // 배지 HTML
+        let statusBadge = '';
+        if (sub.status === 'ai') {
+          statusBadge = `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">✨ AI 교정</span>`;
+        } else if (sub.status === 'manual') {
+          statusBadge = `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✏️ 직접 수정</span>`;
+        }
+
+        // 본문 영역 (편집 모드 vs 보기 모드)
+        let bodyHtml = '';
+        if (isEditing) {
+          bodyHtml = `
+            <div class="mt-2 flex flex-col gap-2">
+              <textarea 
+                id="editInput-${sub.id}" 
+                rows="2"
+                onkeydown="handleEditKeydown(event, ${sub.id})"
+                class="w-full p-2 text-sm bg-zinc-900 border border-indigo-500 rounded-lg text-white focus:outline-none resize-none"
+              >${escapeHtml(sub.text)}</textarea>
+              <div class="flex items-center justify-end gap-1.5">
+                <button onclick="cancelEdit()" class="px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300">취소</button>
+                <button onclick="saveEdit(${sub.id})" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">저장</button>
+              </div>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <p onclick="startEdit(${sub.id})" title="클릭하여 자막 수정" class="mt-1.5 text-sm text-zinc-100 leading-relaxed cursor-text hover:text-indigo-200 transition">
+              ${escapeHtml(sub.text)}
+            </p>
+            ${isCorrected ? `<p class="mt-1 text-[11px] text-zinc-500 line-through">${escapeHtml(sub.original)}</p>` : ''}
+          `;
+        }
+
+        return `
+          <div data-sub-id="${sub.id}" class="p-3 rounded-xl border transition-all ${cardBaseClass}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button 
+                  onclick="seekTo(${sub.start})" 
+                  class="px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-indigo-600 text-xs font-mono font-semibold text-indigo-300 hover:text-white transition cursor-pointer"
+                  title="해당 구간으로 이동"
+                >
+                  ${formatTime(sub.start)}
+                </button>
+                ${statusBadge}
+              </div>
+
+              ${!isEditing ? `
+                <button onclick="startEdit(${sub.id})" class="p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition" title="자막 수정">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+              ` : ''}
+            </div>
+            ${bodyHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function startEdit(id) {
+      editingId = id;
+      renderTranscriptList();
+      setTimeout(() => {
+        const textarea = document.getElementById(`editInput-${id}`);
+        if (textarea) {
+          textarea.focus();
+          textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        }
+      }, 10);
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      renderTranscriptList();
+    }
+
+    function saveEdit(id) {
+      const textarea = document.getElementById(`editInput-${id}`);
+      if (!textarea) return;
+      const newText = textarea.value.trim();
+      if (newText) {
+        const target = subtitles.find(s => s.id === id);
+        if (target) {
+          target.text = newText;
+          target.status = newText === target.original ? 'raw' : 'manual';
+        }
+      }
+      editingId = null;
+      renderTranscriptList();
+      syncPlayerUI();
+      showToast('자막이 수정되었습니다.');
+    }
+
+    function handleEditKeydown(e, id) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        saveEdit(id);
+      } else if (e.key === 'Escape') {
+        cancelEdit();
+      }
+    }
+
+    function toggleCorrectedFilter() {
+      onlyShowCorrected = !onlyShowCorrected;
+      const btn = document.getElementById('filterCorrectedBtn');
+      if (onlyShowCorrected) {
+        btn.classList.add('bg-indigo-600/20', 'text-indigo-300', 'border-indigo-500/40');
+        btn.classList.remove('bg-zinc-950', 'text-zinc-400', 'border-zinc-800');
+      } else {
+        btn.classList.remove('bg-indigo-600/20', 'text-indigo-300', 'border-indigo-500/40');
+        btn.classList.add('bg-zinc-950', 'text-zinc-400', 'border-zinc-800');
+      }
+      renderTranscriptList();
+    }
+
+    // =========================================================================
+    // 7. AI 일괄 교정 시뮬레이션 & URL 로드 & SRT 내보내기
+    // =========================================================================
+    function runAiAutoCorrect() {
+      const btn = document.getElementById('aiFixBtn');
+      const btnText = document.getElementById('aiFixBtnText');
+      const icon = document.getElementById('aiSparkleIcon');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-80', 'cursor-wait');
+      icon.classList.add('animate-spin');
+      btnText.textContent = 'AI 문맥 분석 및 교정 중...';
+
+      setTimeout(() => {
+        let fixedCount = 0;
+        subtitles = subtitles.map(sub => {
+          // 사용자가 직접 고친 문장은 존중하고, 원본 상태인 문장만 AI 교정 적용
+          if (sub.status === 'raw') {
+            fixedCount++;
+            return {
+              ...sub,
+              text: sub.corrected,
+              status: 'ai'
+            };
+          }
+          return sub;
+        });
+
+        btn.disabled = false;
+        btn.classList.remove('opacity-80', 'cursor-wait');
+        icon.classList.remove('animate-spin');
+        btnText.textContent = 'AI 일괄 교정 완료';
+
+        editingId = null;
+        renderTranscriptList();
+        syncPlayerUI();
+        showToast(`✨ AI가 전공 용어 및 띄어쓰기 오타 ${fixedCount}건을 교정했습니다!`);
+
+        setTimeout(() => {
+          btnText.textContent = 'AI 일괄 교정';
+        }, 2500);
+      }, 900);
+    }
+
+    function loadVideoFromUrl() {
+      const urlVal = document.getElementById('youtubeUrlInput').value.trim();
+      if (!urlVal) {
+        showToast('유튜브 영상 링크를 입력해 주세요.');
+        return;
+      }
+
+      // 초기 원본 상태로 리셋하여 새로 불러온 효과 연출
+      subtitles = JSON.parse(JSON.stringify(INITIAL_SUBTITLES));
+      currentTime = 0;
+      editingId = null;
+      renderTranscriptList();
+      syncPlayerUI();
+      showToast('유튜브 자동 생성 자막(12문장)을 불러왔습니다.');
+    }
+
+    function exportSRT() {
+      const srtContent = subtitles.map((sub, idx) => {
+        const startStr = formatSrtTime(sub.start);
+        const endStr = formatSrtTime(sub.end);
+        return `${idx + 1}\n${startStr} --> ${endStr}\n${sub.text}\n`;
+      }).join('\n');
+
+      const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'subfix_corrected_subtitles.srt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('교정된 자막 파일(.srt)이 다운로드되었습니다.');
+    }
+
+    // =========================================================================
+    // 8. 유틸리티 함수
+    // =========================================================================
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatSrtTime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const ms = Math.floor((sec % 1) * 1000);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'bg-zinc-800 text-zinc-100 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl border border-zinc-700 shadow-2xl flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0';
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
